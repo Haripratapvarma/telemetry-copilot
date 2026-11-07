@@ -1,0 +1,28 @@
+readings: 3,455,380 rows, 20 devices
+
+  [1_raw_no_indexes]
+    query_metrics (1 day, hourly)        p50     114.0 ms   p95     130.6 ms
+    query_metrics (7 days, hourly)       p50     117.4 ms   p95     128.9 ms
+    find_anomalies (1 device, 7 days)    p50    1798.3 ms   p95    1820.7 ms
+    find_anomalies (fleet, 7 days)       p50   31634.5 ms   p95   32791.4 ms
+    get_device_events (7 days)           p50       9.5 ms   p95      11.3 ms
+    get_incident_history                 p50       9.2 ms   p95      10.9 ms
+
+  [2_raw_with_indexes]
+    query_metrics (1 day, hourly)        p50      11.1 ms   p95      13.5 ms
+    query_metrics (7 days, hourly)       p50      12.5 ms   p95      14.7 ms
+    find_anomalies (1 device, 7 days)    p50    1702.2 ms   p95    1769.5 ms
+    find_anomalies (fleet, 7 days)       p50   32765.6 ms   p95   33752.6 ms
+    get_device_events (7 days)           p50      10.0 ms   p95      13.0 ms
+    get_incident_history                 p50       9.3 ms   p95      11.1 ms
+
+  [3_indexes_plus_rollup]
+    query_metrics (1 day, hourly)        p50      10.6 ms   p95      13.6 ms
+    query_metrics (7 days, hourly)       p50      13.8 ms   p95      16.9 ms
+    find_anomalies (1 device, 7 days)    p50    1735.3 ms   p95    1876.2 ms
+    find_anomalies (fleet, 7 days)       p50   32500.8 ms   p95   33998.4 ms
+    get_device_events (7 days)           p50       9.7 ms   p95      11.8 ms
+    get_incident_history                 p50       9.2 ms   p95      10.5 ms
+
+wrote results/latency_benchmark.json
+

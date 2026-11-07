@@ -1,0 +1,103 @@
+{
+  "rows": 3455380,
+  "machine": "Linux x86_64, 3.13.18",
+  "measured_at": "2026-11-07T06:17:07+00:00",
+  "configs": {
+    "1_raw_no_indexes": {
+      "query_metrics (1 day, hourly)": {
+        "p50_ms": 118.0,
+        "p95_ms": 141.1,
+        "runs": 40
+      },
+      "query_metrics (7 days, hourly)": {
+        "p50_ms": 118.2,
+        "p95_ms": 127.6,
+        "runs": 40
+      },
+      "find_anomalies (1 device, 7 days)": {
+        "p50_ms": 244.9,
+        "p95_ms": 264.1,
+        "runs": 8
+      },
+      "find_anomalies (fleet, 7 days)": {
+        "p50_ms": 2974.9,
+        "p95_ms": 3024.9,
+        "runs": 8
+      },
+      "get_device_events (7 days)": {
+        "p50_ms": 9.7,
+        "p95_ms": 11.1,
+        "runs": 40
+      },
+      "get_incident_history": {
+        "p50_ms": 10.7,
+        "p95_ms": 14.6,
+        "runs": 40
+      }
+    },
+    "2_raw_with_indexes": {
+      "query_metrics (1 day, hourly)": {
+        "p50_ms": 10.6,
+        "p95_ms": 14.9,
+        "runs": 40
+      },
+      "query_metrics (7 days, hourly)": {
+        "p50_ms": 13.2,
+        "p95_ms": 16.1,
+        "runs": 40
+      },
+      "find_anomalies (1 device, 7 days)": {
+        "p50_ms": 157.2,
+        "p95_ms": 161.8,
+        "runs": 8
+      },
+      "find_anomalies (fleet, 7 days)": {
+        "p50_ms": 2890.6,
+        "p95_ms": 3026.4,
+        "runs": 8
+      },
+      "get_device_events (7 days)": {
+        "p50_ms": 10.2,
+        "p95_ms": 12.1,
+        "runs": 40
+      },
+      "get_incident_history": {
+        "p50_ms": 10.8,
+        "p95_ms": 13.4,
+        "runs": 40
+      }
+    },
+    "3_indexes_plus_rollup": {
+      "query_metrics (1 day, hourly)": {
+        "p50_ms": 9.8,
+        "p95_ms": 11.3,
+        "runs": 40
+      },
+      "query_metrics (7 days, hourly)": {
+        "p50_ms": 12.7,
+        "p95_ms": 20.9,
+        "runs": 40
+      },
+      "find_anomalies (1 device, 7 days)": {
+        "p50_ms": 126.6,
+        "p95_ms": 149.2,
+        "runs": 8
+      },
+      "find_anomalies (fleet, 7 days)": {
+        "p50_ms": 2140.7,
+        "p95_ms": 2266.2,
+        "runs": 8
+      },
+      "get_device_events (7 days)": {
+        "p50_ms": 9.4,
+        "p95_ms": 10.2,
+        "runs": 40
+      },
+      "get_incident_history": {
+        "p50_ms": 9.7,
+        "p95_ms": 12.2,
+        "runs": 40
+      }
+    }
+  }
+}
