@@ -58,7 +58,7 @@ will give different absolute numbers, so rerun the benchmark and use your own.
 
 ### Bugs caught by validation
 
-Six issues in AI-assisted code were caught by tests, evals, profiling, or review before they
+Seven issues in AI-assisted code were caught by tests, evals, profiling, or review before they
 shipped, including a read-only bypass that let a `DELETE` succeed.
 See [`AI_USAGE.md`](AI_USAGE.md).
 

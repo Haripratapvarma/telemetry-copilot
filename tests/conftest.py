@@ -70,6 +70,9 @@ def db() -> Database:
     try:
         ro_url = _ensure_database_and_role(TEST_URL)
     except psycopg.OperationalError as exc:
+        # In CI a missing database must fail the build, not silently skip 23 tests.
+        if os.environ.get("REQUIRE_DB"):
+            raise
         pytest.skip(f"PostgreSQL not reachable for DB tests: {exc}")
     database = Database(Settings(database_url=TEST_URL, readonly_database_url=ro_url))
     load(small_simulator(), database, verbose=False)

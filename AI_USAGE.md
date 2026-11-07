@@ -18,6 +18,7 @@ anyone can rerun. If a number can't be reproduced, it doesn't go in the README.
 | 4 | Seasonal detector SQL | `v - avg(v::numeric)` residuals | The rollup table gave no speedup, so profiled with `EXPLAIN ANALYZE` | 31 of 32.6 s was a rolling stddev over unrounded `numeric` values (~20 decimal places). Rounding to 4 places: **32.6 s → 2.1 s**, identical detections (verified by re-running the eval). |
 | 5 | Read-only guardrail | Read-only connection via `default_transaction_read_only=on` | `test_guardrails.py` tried `SET TRANSACTION READ WRITE; DELETE FROM readings` | **The delete succeeded and was committed** (test database only). A session default is not a security boundary. Fixed with a SELECT-only DB role, a connection that always rolls back, and a test that checks row counts are unchanged. |
 | 6 | Lint fix | Scripted edit to silence ruff's S608 on the anomaly query | Read the diff before running anything | The `# noqa` comment landed **inside** the SQL string literal, so it would have been sent to Postgres as part of the query. Moved to the closing line of the string. |
+| 7 | Test setup | DB tests skip when Postgres is unreachable (convenient locally) | Postgres stopped mid-session; the suite reported "30 passed, 23 skipped" | In CI that would have shown green with a third of the tests not run. CI now sets `REQUIRE_DB=1`, so an unreachable database fails the build. |
 
 <!-- Add your own entries as you review and extend the code. Good entries name the
      bug, the test or check that caught it, and the fix. Examples of what to look for
