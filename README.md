@@ -43,18 +43,20 @@ over the prior week, and estimates noise from a window that skips the most recen
 Full sweep: [`results/anomaly_eval.json`](results/anomaly_eval.json),
 [`results/anomaly_eval_holdout.json`](results/anomaly_eval_holdout.json).
 
-### Query latency (p95, 3.46M rows)
+### Query latency (3.46M rows)
 
 | Query | Before | After | Change |
 |---|---|---|---|
-| `query_metrics` (1 day, hourly) | 141 ms (no index) | 11 ms | composite `(device_id, metric, ts)` index |
-| `find_anomalies` (1 device, 7 days) | 1.82 s | 149 ms | numeric-precision fix + rollup |
-| `find_anomalies` (fleet, 7 days) | 33.8 s | 2.27 s | numeric-precision fix + rollup; now within the 5 s guardrail timeout |
+| `query_metrics` (1 day, typical / p50) | 76 ms (no index) | 11 ms | composite `(device_id, metric, ts)` index, ~7× faster |
+| `find_anomalies` (1 device, 7 days, p95) | 205 ms | 134 ms | index + 5-minute rollup |
+| `find_anomalies` (fleet, 7 days, p95) | 2.83 s | 1.90 s | 5-minute rollup, ~33% faster |
 
-Measured on a 2-vCPU Linux VM, PostgreSQL 16. "Before" for anomaly scans is from
-[`results/latency_benchmark_before_numeric_fix.txt`](results/latency_benchmark_before_numeric_fix.txt);
-"after" is from [`results/latency_benchmark.json`](results/latency_benchmark.json). Your laptop
-will give different absolute numbers, so rerun the benchmark and use your own.
+Measured on a Windows 11 laptop, PostgreSQL 16 in Docker Desktop
+([`results/latency_benchmark.json`](results/latency_benchmark.json)).
+Small queries have a ~30 ms p95 floor from opening a new connection per call; connection
+pooling is the next fix. Earlier, profiling found a numeric-precision issue that made fleet
+scans ~15× slower (32.6 s → 2.1 s on a Linux VM, see `AI_USAGE.md` #4). That fix is already
+included in the numbers above.
 
 ### Bugs caught by validation
 
