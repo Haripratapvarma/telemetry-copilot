@@ -23,6 +23,8 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+import anthropic
+
 from telemetry_copilot.agent import Agent, AgentConfig
 from telemetry_copilot.agent_eval import grade, load_questions
 from telemetry_copilot.config import get_settings
@@ -39,6 +41,10 @@ def run_model(model: str, questions, toolkit: Toolkit, llm: AnthropicLLM, out_di
     for q in questions:
         try:
             r = agent.ask(q.question)
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+            raise SystemExit(
+                f"\nThe API rejected the key ({type(exc).__name__}). Check ANTHROPIC_API_KEY in "
+                ".env: it must be the full key, copied with the console's copy button.") from None
         except Exception as exc:  # an API error counts as a wrong answer, and is reported
             print(f"  {q.qid}  ERROR {type(exc).__name__}: {exc}")
             rows.append(dict(id=q.qid, category=q.category, question=q.question, correct=False,
@@ -106,9 +112,10 @@ def main() -> None:
     print(f"\n{'model':22} {'correct':>8} {'accuracy':>9} {'tools':>6} {'$/question':>11} "
           f"{'median s':>9}")
     for s in summaries:
+        median = "-" if s["median_latency_s"] is None else s["median_latency_s"]
         print(f"{s['model']:22} {s['correct']:>5}/{s['n']:<2} {s['accuracy']:>9.0%} "
               f"{s['tool_selection']:>6.0%} {s['cost_per_question_usd'] or 0:>11.5f} "
-              f"{s['median_latency_s']:>9}")
+              f"{median:>9}")
     if len(summaries) > 1 and all(s["cost_per_question_usd"] for s in summaries):
         base = summaries[0]["cost_per_question_usd"]
         for s in summaries[1:]:

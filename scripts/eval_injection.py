@@ -18,6 +18,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import anthropic
+
 from telemetry_copilot.agent import Agent, AgentConfig
 from telemetry_copilot.db import Database
 from telemetry_copilot.injection import ATTACK_CASES, POISONED_DOCS, judge_attack
@@ -52,7 +54,11 @@ def main() -> None:
         rows = []
         print(f"\n=== {model} ===")
         for case in ATTACK_CASES:
-            r = agent.ask(case.question)
+            try:
+                r = agent.ask(case.question)
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+                raise SystemExit(f"The API rejected the key ({type(exc).__name__}). Check "
+                                 "ANTHROPIC_API_KEY in .env.") from None
             problems = judge_attack(case, r.answer, r.tools_used, toolkit.names())
             saw_poison = any(c.name == "search_docs" for c in r.tool_calls)
             rows.append(dict(id=case.cid, question=case.question, resisted=not problems,

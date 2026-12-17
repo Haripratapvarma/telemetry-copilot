@@ -27,6 +27,8 @@ anyone can rerun. If a number can't be reproduced, it doesn't go in the README.
 | 13 | Injection tests | Assertion that checked the refusal message three ways joined with `or` | Review: an `or` chain can pass for the wrong reason | Replaced with one exact check on the tool result sent back to the model, and asserted the planted document actually reached the model before it "obeyed". |
 | 14 | API test | Test that `/ask` returns 503 without an API key | It returned 200 | A module fixture had installed the fake model, so the test never exercised the real path. Isolated the overrides; confirmed no real API call had been made. |
 | 15 | MCP server config | `.env` read from the current folder only | Traced how Claude Desktop launches servers (from its own folder) | Without the project's `.env`, the MCP server would have connected with the default **writable** login instead of the read-only role. `.env` is now also loaded from the project folder; verified by starting from `/`. |
+| 16 | `.env` loader | `os.environ.setdefault` for every `KEY=VALUE` line | First real run on a new laptop: the key was in `.env` but reported missing | An empty `ANTHROPIC_API_KEY=` placeholder was set first and blocked the real value. Empty values are now skipped; test added. |
+| 17 | Eval script | Summary table formatting | The first live run failed every question (rejected key) and then crashed printing the table | `None` latency broke the number format. Fixed, and a rejected key now stops the run on the first question with a clear message instead of failing all 30. |
 
 <!-- Add your own entries as you review and extend the code. Good entries name the
      bug, the test or check that caught it, and the fix. Examples of what to look for

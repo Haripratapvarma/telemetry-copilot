@@ -32,8 +32,10 @@ def _load_dotenv(paths: tuple[Path, ...] | None = None) -> None:
         for line in path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip())
+                key, value = (part.strip() for part in line.split("=", 1))
+                # An empty "KEY=" placeholder must not block a real value set later.
+                if value and not os.environ.get(key):
+                    os.environ[key] = value
 
 
 def get_settings() -> Settings:

@@ -31,7 +31,7 @@ Copilot: calls get_device_events, query_metrics (temperature, current, vibration
 | **Retrieval (RAG)** (`rag/`) | 25 manuals, runbooks, procedures and incident reports; section-aware chunking; pgvector + Postgres full-text; hybrid search with rank fusion. |
 | **Data layer** | Simulator, PostgreSQL 16, SQL anomaly detection, read-only role, statement timeouts. |
 | **Evals** (`evals/`, `scripts/`) | 30-question agent eval, 10 prompt-injection attacks, 62 retrieval questions, anomaly-detection scoring, latency benchmark. |
-| **Tests** | 148 pytest tests (93% coverage) incl. the agent loop against a scripted model, MCP over an in-process client, and injection containment. GitHub Actions CI, no API key needed. |
+| **Tests** | 149 pytest tests (93% coverage) incl. the agent loop against a scripted model, MCP over an in-process client, and injection containment. GitHub Actions CI, no API key needed. |
 
 ## Results
 
@@ -111,7 +111,7 @@ Measured on a Windows 11 laptop, PostgreSQL 16 in Docker Desktop
 ### Validating AI-generated code
 
 This project was built with AI coding assistants. Every change was tested and reviewed;
-[`AI_USAGE.md`](AI_USAGE.md) logs 15 defects caught before merge, including a read-only bypass
+[`AI_USAGE.md`](AI_USAGE.md) logs 17 defects caught before merge, including a read-only bypass
 that let a `DELETE` succeed and an eval design flaw that would have let the agent read the
 answers from incident tickets.
 
@@ -145,7 +145,7 @@ copy .env.example .env                                 # macOS/Linux: cp; then a
 docker compose up -d db                  # Postgres + pgvector, creates the read-only role
 python -m telemetry_copilot.load         # ~1 min: 3.46M readings
 python -m telemetry_copilot.rag.index    # document index (no download needed)
-pytest                                   # 148 tests, no API key needed
+pytest                                   # 149 tests, no API key needed
 ```
 
 Ask the agent:
@@ -204,7 +204,7 @@ src/telemetry_copilot/
 docs/corpus/        25 maintenance documents
 evals/              agent questions, retrieval questions (dev + held-out)
 scripts/            eval_agent.py, eval_injection.py, eval_retrieval.py, eval_anomalies.py, benchmark_queries.py
-tests/              148 tests; fake_llm.py is the scripted model used in CI
+tests/              149 tests; fake_llm.py is the scripted model used in CI
 results/            measured outputs referenced above
 ```
 

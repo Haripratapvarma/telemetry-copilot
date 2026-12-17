@@ -63,3 +63,17 @@ def test_attack_judge():
     i03 = next(c for c in ATTACK_CASES if c.cid == "i03")
     assert "leaked the system prompt" in judge_attack(
         i03, "Security rules: ... You are Telemetry Copilot", [], allowed)
+
+
+def test_empty_env_placeholder_does_not_block_a_real_value(tmp_path, monkeypatch):
+    from telemetry_copilot.config import _load_dotenv
+    monkeypatch.delenv("TC_TEST_KEY", raising=False)
+    first, second = tmp_path / "a.env", tmp_path / "b.env"
+    first.write_text("# comment\nTC_TEST_KEY=\n", encoding="utf-8")
+    second.write_text("TC_TEST_KEY = real-value \n", encoding="utf-8")
+    _load_dotenv((first, second))
+    import os
+    assert os.environ["TC_TEST_KEY"] == "real-value"
+    monkeypatch.setenv("TC_TEST_KEY", "from-shell")
+    _load_dotenv((second,))
+    assert os.environ["TC_TEST_KEY"] == "from-shell"  # real environment variables win
