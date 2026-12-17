@@ -1,0 +1,152 @@
+{
+  "measured_at": "2026-12-17T06:42:44+00:00",
+  "queries": "retrieval_queries_holdout.json",
+  "n_queries": 20,
+  "k": 10,
+  "rows": [
+    {
+      "chunker": "heading",
+      "embedder": "hashing",
+      "mode": "vector",
+      "filter": false,
+      "chunks": 117,
+      "hit_at_1": 0.55,
+      "hit_at_5": 0.75,
+      "mrr": 0.635,
+      "ms_per_query": 12.4,
+      "misses_at_5": [
+        "h07",
+        "h09",
+        "h11",
+        "h13",
+        "h20"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "hashing",
+      "mode": "vector",
+      "filter": true,
+      "chunks": 117,
+      "hit_at_1": 0.55,
+      "hit_at_5": 0.75,
+      "mrr": 0.635,
+      "ms_per_query": 12.4,
+      "misses_at_5": [
+        "h07",
+        "h09",
+        "h11",
+        "h13",
+        "h20"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "hashing",
+      "mode": "hybrid",
+      "filter": false,
+      "chunks": 117,
+      "hit_at_1": 0.7,
+      "hit_at_5": 0.95,
+      "mrr": 0.82,
+      "ms_per_query": 14.6,
+      "misses_at_5": [
+        "h13"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "hashing",
+      "mode": "hybrid",
+      "filter": true,
+      "chunks": 117,
+      "hit_at_1": 0.65,
+      "hit_at_5": 0.95,
+      "mrr": 0.795,
+      "ms_per_query": 13.8,
+      "misses_at_5": [
+        "h13"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "-",
+      "mode": "keyword",
+      "filter": false,
+      "chunks": 117,
+      "hit_at_1": 0.7,
+      "hit_at_5": 1.0,
+      "mrr": 0.827,
+      "ms_per_query": 13.8,
+      "misses_at_5": []
+    },
+    {
+      "chunker": "heading",
+      "embedder": "-",
+      "mode": "keyword",
+      "filter": true,
+      "chunks": 117,
+      "hit_at_1": 0.7,
+      "hit_at_5": 1.0,
+      "mrr": 0.827,
+      "ms_per_query": 14.0,
+      "misses_at_5": []
+    },
+    {
+      "chunker": "heading",
+      "embedder": "wordllama",
+      "mode": "vector",
+      "filter": false,
+      "chunks": 117,
+      "hit_at_1": 0.5,
+      "hit_at_5": 0.9,
+      "mrr": 0.642,
+      "ms_per_query": 14.3,
+      "misses_at_5": [
+        "h01",
+        "h03"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "wordllama",
+      "mode": "vector",
+      "filter": true,
+      "chunks": 117,
+      "hit_at_1": 0.5,
+      "hit_at_5": 0.9,
+      "mrr": 0.642,
+      "ms_per_query": 13.8,
+      "misses_at_5": [
+        "h01",
+        "h03"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "wordllama",
+      "mode": "hybrid",
+      "filter": false,
+      "chunks": 117,
+      "hit_at_1": 0.55,
+      "hit_at_5": 0.95,
+      "mrr": 0.707,
+      "ms_per_query": 17.3,
+      "misses_at_5": [
+        "h01"
+      ]
+    },
+    {
+      "chunker": "heading",
+      "embedder": "wordllama",
+      "mode": "hybrid",
+      "filter": true,
+      "chunks": 117,
+      "hit_at_1": 0.55,
+      "hit_at_5": 1.0,
+      "mrr": 0.71,
+      "ms_per_query": 17.3,
+      "misses_at_5": []
+    }
+  ]
+}

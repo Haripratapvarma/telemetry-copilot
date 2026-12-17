@@ -18,6 +18,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5"]
+# Neural embedders for document search. Not needed for tests or CI.
+# tokenizers 1.0 removed Tokenizer.enable_padding, which wordllama 0.4 calls.
+rag = ["sentence-transformers>=3", "wordllama>=0.4", "tokenizers<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

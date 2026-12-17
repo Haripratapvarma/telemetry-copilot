@@ -61,7 +61,34 @@ class IncidentHistoryInput(BaseModel):
     limit: int = Field(default=10, ge=1, le=50)
 
 
+DeviceModel = Literal["CP-200", "AC-500", "CH-300", "CM-100"]
+DocType = Literal["manual", "runbook", "procedure", "incident_report", "reference", "review"]
+SearchMode = Literal["hybrid", "vector", "keyword"]
+
+
+class SearchDocsInput(BaseModel):
+    query: str = Field(min_length=3, max_length=500)
+    # Filters keep documents for this model plus general documents (no model).
+    device_model: DeviceModel | None = None
+    doc_type: DocType | None = None
+    k: int = Field(default=5, ge=1, le=10)
+    mode: SearchMode = "hybrid"
+    index_name: str = Field(default="docs", pattern=r"^[a-z0-9_-]{1,40}$")
+
+
 # ----------------------------------------------------------------- outputs
+class DocHit(BaseModel):
+    chunk_id: str
+    doc_id: str
+    title: str
+    section: str
+    doc_type: str
+    device_model: str | None
+    device_id: str | None
+    content: str
+    score: float
+
+
 class DeviceInfo(BaseModel):
     device_id: str
     model: str
