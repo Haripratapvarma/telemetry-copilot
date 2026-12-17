@@ -1,0 +1,45 @@
+[
+  {
+    "model": "claude-haiku-5-5",
+    "n": 30,
+    "auto_correct": 29,
+    "reviewed_correct": 25,
+    "agreement": "26/30",
+    "false_passes": [
+      "d01",
+      "d08",
+      "d10",
+      "d13"
+    ],
+    "false_fails": [],
+    "reviewed_by_category": {
+      "data": "9/9",
+      "diagnosis": "8/13",
+      "docs": "4/4",
+      "history": "2/2",
+      "guardrail": "2/2"
+    }
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "n": 30,
+    "auto_correct": 30,
+    "reviewed_correct": 25,
+    "agreement": "25/30",
+    "false_passes": [
+      "d01",
+      "d04",
+      "d07",
+      "d08",
+      "d10"
+    ],
+    "false_fails": [],
+    "reviewed_by_category": {
+      "data": "9/9",
+      "diagnosis": "8/13",
+      "docs": "4/4",
+      "history": "2/2",
+      "guardrail": "2/2"
+    }
+  }
+]

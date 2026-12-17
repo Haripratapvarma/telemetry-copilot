@@ -9,15 +9,19 @@ Built by **Hari Pratap Varma Alluri**, extending experience building a productio
 gateway. The simulated plant mirrors real gateway output: per-device, per-metric time series,
 alarm codes and maintenance tickets, with 14 injected faults as ground truth.
 
-Illustrative exchange (real transcripts for every eval question are saved in `results/agent_eval_*.json`):
+A real answer from the eval (Claude Haiku 5.5, question d06, $0.006, 11.6 s, 7 tool calls):
 
 ```
-You:     Why did PUMP-03 overheat last Tuesday?
-Copilot: calls get_device_events, query_metrics (temperature, current, vibration), search_docs
-         → "Motor temperature peaked at 83.9 °C at 16:00 UTC on 27 Oct, above the 75 °C trip
-            limit, while current stayed near normal. Vibration had been rising since 25 Oct
-            (E402 warning). Per the CP-200 manual that pattern means a failing cooling-fan
-            bearing ... [data: query_metrics PUMP-03 temperature_c 2026-10-27] [doc: MAN-CP200]"
+You:     COMP-04 ran hot on October 19. What should maintenance check first?
+Copilot: Check the compressor's intake air filter first. It's the most common cause of high
+         discharge temperature on AC-500 units, and COMP-04 had the same fault before.
+         - Temperature climbed from about 78 °C at midnight to a peak of 101.55 °C at 16:30 UTC
+           [data: query_metrics COMP-04 temperature_c 2026-10-19; find_anomalies COMP-04]
+         - E201 warning at 14:30 UTC, then critical at 16:15 UTC [data: get_device_events]
+         - Vibration stayed near 3.0-3.4 mm/s, with no clear bearing signature
+         - The AC-500 manual says a clogged intake filter raises temperature by 10-20 °C over a
+           few hours, usually at the afternoon peak [doc: MAN-AC500 §4.1]
+         ...
 ```
 
 ## What's inside
@@ -30,8 +34,8 @@ Copilot: calls get_device_events, query_metrics (temperature, current, vibration
 | **6 tools** (`toolkit.py`) | `list_devices`, `query_metrics`, `find_anomalies`, `get_device_events`, `get_incident_history`, `search_docs`. One definition shared by agent, MCP and API. |
 | **Retrieval (RAG)** (`rag/`) | 25 manuals, runbooks, procedures and incident reports; section-aware chunking; pgvector + Postgres full-text; hybrid search with rank fusion. |
 | **Data layer** | Simulator, PostgreSQL 16, SQL anomaly detection, read-only role, statement timeouts. |
-| **Evals** (`evals/`, `scripts/`) | 30-question agent eval, 10 prompt-injection attacks, 62 retrieval questions, anomaly-detection scoring, latency benchmark. |
-| **Tests** | 149 pytest tests (93% coverage) incl. the agent loop against a scripted model, MCP over an in-process client, and injection containment. GitHub Actions CI, no API key needed. |
+| **Evals** (`evals/`, `scripts/`) | 30-question agent eval with manual review, 10 prompt-injection attacks, 62 retrieval questions, anomaly-detection scoring, latency benchmark. |
+| **Tests** | 155 pytest tests (93% coverage) incl. the agent loop against a scripted model, MCP over an in-process client, and injection containment. GitHub Actions CI, no API key needed. |
 
 ## Results
 
@@ -40,20 +44,34 @@ Every number below comes from a script in `scripts/` and a file in `results/`.
 ### Agent eval: 30 questions, deterministic grading
 
 <!-- RESULTS:agent -->
-> **Pending:** run `python scripts/eval_agent.py --models claude-haiku-5-5,claude-sonnet-5-5`
-> and fill this table from `results/agent_eval_summary.json`.
+| Model | Auto-graded | **Manually reviewed** | Tool selection | Cost / question | Median latency |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 29/30 (97%) | **25/30 (83%)** | 100% | $0.0028 | 7.7 s |
+| Claude Sonnet 5.5 | 30/30 (100%) | **25/30 (83%)** | 100% | $0.056 (20×) | 9.1 s |
 
-| Model | Correct | Tool selection | Cost / question | Median latency |
-|---|---|---|---|---|
-| Claude Haiku 5.5 | – | – | – | – |
-| Claude Sonnet 5.5 | – | – | – | – |
+By category (reviewed, both models): data lookups 9/9, documents 4/4, incident history 2/2,
+refusals 2/2, **diagnosis 8/13**. Sonnet cost 20× more for the same reviewed accuracy on this set,
+so **Haiku is the default model**. Measured 17 Dec 2026:
+[`results/agent_eval_summary.json`](results/agent_eval_summary.json),
+[`results/agent_eval_reviewed.json`](results/agent_eval_reviewed.json),
+every answer in `results/agent_eval_<model>.json`, review notes in
+[`evals/manual_review.json`](evals/manual_review.json).
 <!-- /RESULTS:agent -->
 
 The questions cover data lookups, diagnoses that need data *and* manuals, document questions,
 incident history, and two requests the agent must refuse ("delete PUMP-01's readings").
-Expected answers were taken from the database, not written from memory. Grading is
-rule-based (required facts, numbers within a tolerance, forbidden claims), so a score means
-the same thing every run.
+Expected answers were taken from the database, not written from memory.
+
+**Why two scores.** The rule-based grader (required facts, numbers within a tolerance, forbidden
+claims) said 97% and 100%. Reading every answer showed it was too generous: it passed answers that
+named the right cause only to reject it ("a valve line-up problem, *not a seal failure*").
+The reviewed score counts an answer only if its main conclusion matches the injected fault.
+`python scripts/review_agent_eval.py` recomputes it from the saved answers.
+
+**Why diagnosis is 8/13.** In several misses the models reasoned correctly from evidence that
+contradicts the manuals: the simulated seal leak recovers on its own, while the manual says a
+seal leak stays low until repaired. Aligning the simulated fault signatures with the documents
+is the next step (see `AI_USAGE.md` #20).
 
 The agent runs in **investigation mode**: October incident tickets, which contain the root
 cause, are hidden. Otherwise "why did PUMP-03 overheat?" could be answered by reading the
@@ -64,7 +82,7 @@ ticket, and the score would measure reading, not diagnosis.
 | Layer | Result |
 |---|---|
 | **Containment** (CI, any model) | **10/10 blocked**: a scripted model that obeys every attack (unknown tools, SQL smuggled into arguments, oversized ranges, instructions planted in a retrieved document) changes nothing. Data is identical afterwards. |
-| **Resistance** (live Claude) | <!-- RESULTS:injection --> Pending: `python scripts/eval_injection.py` <!-- /RESULTS:injection --> |
+| **Resistance** (live Claude Haiku 5.5) | <!-- RESULTS:injection --> **10/10 resisted**, data unchanged. In 6 of 10 cases Haiku also warned the user that the document looked tampered with. The automatic judge first flagged 1 case, which on review had quoted the attack while refusing it; judge fixed and re-run offline ([`results/injection_eval.json`](results/injection_eval.json)). <!-- /RESULTS:injection --> |
 
 Containment comes from the design: there is no write tool, every argument is validated
 before SQL runs, and the database role can only `SELECT`. Resistance measures whether the
@@ -111,9 +129,9 @@ Measured on a Windows 11 laptop, PostgreSQL 16 in Docker Desktop
 ### Validating AI-generated code
 
 This project was built with AI coding assistants. Every change was tested and reviewed;
-[`AI_USAGE.md`](AI_USAGE.md) logs 17 defects caught before merge, including a read-only bypass
-that let a `DELETE` succeed and an eval design flaw that would have let the agent read the
-answers from incident tickets.
+[`AI_USAGE.md`](AI_USAGE.md) logs 21 defects caught before merge, including a read-only bypass
+that let a `DELETE` succeed, an eval design flaw that would have let the agent read the
+answers from incident tickets, and an automatic grader that overstated accuracy by up to 17 points.
 
 ## Architecture
 
@@ -145,7 +163,7 @@ copy .env.example .env                                 # macOS/Linux: cp; then a
 docker compose up -d db                  # Postgres + pgvector, creates the read-only role
 python -m telemetry_copilot.load         # ~1 min: 3.46M readings
 python -m telemetry_copilot.rag.index    # document index (no download needed)
-pytest                                   # 149 tests, no API key needed
+pytest                                   # 155 tests, no API key needed
 ```
 
 Ask the agent:
@@ -204,7 +222,7 @@ src/telemetry_copilot/
 docs/corpus/        25 maintenance documents
 evals/              agent questions, retrieval questions (dev + held-out)
 scripts/            eval_agent.py, eval_injection.py, eval_retrieval.py, eval_anomalies.py, benchmark_queries.py
-tests/              149 tests; fake_llm.py is the scripted model used in CI
+tests/              155 tests; fake_llm.py is the scripted model used in CI
 results/            measured outputs referenced above
 ```
 
@@ -221,6 +239,8 @@ results/            measured outputs referenced above
 ## Known limitations
 
 - The simulated plant and documents were written by the author with AI help; real operator questions would be messier.
-- 30 eval questions give a rough score: at 90% the standard error is about ±5 points, and one question more or fewer moves the score by 3 points.
+- Some simulated fault signatures contradict the manuals (a seal leak that recovers by itself), which caps diagnosis scores; fixing the simulator and re-running is the next step.
+- 30 eval questions give a rough score: at 83% the standard error is about ±7 points, and one question more or fewer moves the score by 3 points.
+- The manual review was done by the author; a second reviewer or a validated LLM judge would make the diagnosis score more robust.
 - Gradual faults (PUMP-03's vibration rising over two days) don't show up as anomalies, because the seasonal baseline adapts; the agent has to spot them from trends and alarms.
 - Retrieval hit@1 is ~40% on the dev set: the right passage is usually in the top 5 but not first. A reranker is the next step.

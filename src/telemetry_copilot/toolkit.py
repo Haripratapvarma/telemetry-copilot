@@ -72,6 +72,9 @@ class ToolOutcome:
 
 @dataclass
 class Toolkit:
+    TOOL_NAMES = ("list_devices", "query_metrics", "find_anomalies", "get_device_events",
+                  "get_incident_history", "search_docs")
+
     db: Database = field(default_factory=Database)
     doc_index: str = "docs"
     search_mode: str = "hybrid"

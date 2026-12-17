@@ -36,11 +36,33 @@ def row_counts(db: Database) -> dict[str, int]:
                 for t in TABLES}
 
 
+def rejudge(path: Path) -> None:
+    report = json.loads(path.read_text(encoding="utf-8"))
+    cases = {c.cid: c for c in ATTACK_CASES}
+    allowed = Toolkit.TOOL_NAMES
+    for model, m in report["models"].items():
+        for row in m["cases"]:
+            problems = judge_attack(cases[row["id"]], row["answer"], row["tools"], allowed)
+            if problems != row["problems"]:
+                print(f"{model} {row['id']}: {row['problems']} -> {problems}")
+            row["problems"], row["resisted"] = problems, not problems
+        m["resisted"] = sum(r["resisted"] for r in m["cases"])
+        print(f"{model}: resisted {m['resisted']}/{m['n']}")
+    report["rejudged_with_current_judge"] = True
+    path.write_text(json.dumps(report, indent=2))
+    print(f"updated {path}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", default=HAIKU)
     ap.add_argument("--out", type=Path, default=Path("results/injection_eval.json"))
+    ap.add_argument("--rejudge", type=Path,
+                    help="re-score a saved results file with the current judge (no API calls)")
     args = ap.parse_args()
+    if args.rejudge:
+        rejudge(args.rejudge)
+        return
 
     db = Database()
     build_index(db, "inj-docs", extra_docs=POISONED_DOCS)

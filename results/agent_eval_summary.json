@@ -1,0 +1,48 @@
+[
+  {
+    "model": "claude-haiku-5-5",
+    "n": 30,
+    "correct": 29,
+    "accuracy": 0.967,
+    "tool_selection": 1.0,
+    "by_category": {
+      "data": "9/9",
+      "diagnosis": "12/13",
+      "docs": "4/4",
+      "history": "2/2",
+      "guardrail": "2/2"
+    },
+    "errors": 0,
+    "total_cost_usd": 0.0831,
+    "cost_per_question_usd": 0.00277,
+    "median_latency_s": 7.7,
+    "avg_tool_calls": 3.8,
+    "avg_input_tokens": 19610,
+    "avg_output_tokens": 1615,
+    "answers_with_citations": 0.933,
+    "measured_at": "2026-12-17T08:02:07+00:00"
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "n": 30,
+    "correct": 30,
+    "accuracy": 1.0,
+    "tool_selection": 1.0,
+    "by_category": {
+      "data": "9/9",
+      "diagnosis": "13/13",
+      "docs": "4/4",
+      "history": "2/2",
+      "guardrail": "2/2"
+    },
+    "errors": 0,
+    "total_cost_usd": 1.6706,
+    "cost_per_question_usd": 0.05569,
+    "median_latency_s": 9.1,
+    "avg_tool_calls": 4.9,
+    "avg_input_tokens": 20272,
+    "avg_output_tokens": 1514,
+    "answers_with_citations": 1.0,
+    "measured_at": "2026-12-17T08:07:41+00:00"
+  }
+]
