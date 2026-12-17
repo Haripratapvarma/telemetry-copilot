@@ -16,15 +16,24 @@ class Settings:
     statement_timeout_ms: int = 5000
 
 
-def _load_dotenv(path: Path = Path(".env")) -> None:
-    """Minimal .env support: KEY=VALUE lines; real environment variables win."""
-    if not path.is_file():
-        return
-    for line in path.read_text().splitlines():
-        line = line.strip()
-        if line and not line.startswith("#") and "=" in line:
-            key, value = line.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip())
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_dotenv(paths: tuple[Path, ...] | None = None) -> None:
+    """Minimal .env support: KEY=VALUE lines; real environment variables win.
+
+    Looks in the current folder, then the project folder. The second matters for the MCP
+    server: Claude Desktop starts it from its own folder, and without the project's .env it
+    would connect with the default (writable) login instead of the read-only role.
+    """
+    for path in paths or (Path.cwd() / ".env", PROJECT_ROOT / ".env"):
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip())
 
 
 def get_settings() -> Settings:

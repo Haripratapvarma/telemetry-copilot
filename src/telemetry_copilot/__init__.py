@@ -1,3 +1,3 @@
-"""Telemetry Copilot: an AI assistant over industrial device telemetry."""
+"""Telemetry Copilot: a Claude agent and MCP server for industrial device telemetry."""
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"

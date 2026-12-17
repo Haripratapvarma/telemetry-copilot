@@ -1,31 +1,88 @@
 # Telemetry Copilot
 
-An AI assistant that answers plain-English questions about industrial device telemetry,
-such as *"Why did PUMP-03 overheat last Tuesday?"*, by combining SQL analytics over sensor
-data with retrieval over maintenance manuals and incident reports.
+A **Claude-powered agent and MCP server** that answers plain-English questions about
+industrial equipment, such as *"Why did PUMP-03 overheat last Tuesday?"*. It pulls numbers
+from 3.46M sensor readings with SQL, finds the likely cause in maintenance manuals with hybrid
+retrieval, and answers with citations.
 
 Built by **Hari Pratap Varma Alluri**, extending experience building a production telemetry
-gateway. The simulated data mirrors the shape of real gateway output: per-device, per-metric
-time series with error codes and maintenance tickets.
+gateway. The simulated plant mirrors real gateway output: per-device, per-metric time series,
+alarm codes and maintenance tickets, with 14 injected faults as ground truth.
 
-> **Status:** Phase 1 of 4 complete (data layer, SQL tools, guardrails, tests, benchmarks).
-> Next: RAG over documents → FastAPI + MCP server → LLM agent with evals.
+Illustrative exchange (real transcripts for every eval question are saved in `results/agent_eval_*.json`):
 
-## What's here so far
+```
+You:     Why did PUMP-03 overheat last Tuesday?
+Copilot: calls get_device_events, query_metrics (temperature, current, vibration), search_docs
+         → "Motor temperature peaked at 83.9 °C at 16:00 UTC on 27 Oct, above the 75 °C trip
+            limit, while current stayed near normal. Vibration had been rising since 25 Oct
+            (E402 warning). Per the CP-200 manual that pattern means a failing cooling-fan
+            bearing ... [data: query_metrics PUMP-03 temperature_c 2026-10-27] [doc: MAN-CP200]"
+```
 
-| Layer | Status |
+## What's inside
+
+| Layer | What it does |
 |---|---|
-| Telemetry simulator: 20 devices × 4 metrics × 1/min × 30 days = **3.46M readings**, 14 injected anomalies with ground truth | ✅ |
-| PostgreSQL schema, loader (COPY), indexes, 5-minute rollup | ✅ |
-| Tools: `list_devices`, `query_metrics`, `find_anomalies`, `get_device_events`, `get_incident_history` | ✅ |
-| Guardrails: Pydantic input validation, parameterized SQL, SELECT-only DB role, statement timeout | ✅ |
-| 53 pytest tests (93% coverage), ruff, GitHub Actions CI with a Postgres service | ✅ |
-| Anomaly-detection eval and latency benchmark (reproducible scripts) | ✅ |
-| RAG over manuals and incident reports (pgvector) | Phase 2 |
-| FastAPI service and MCP server over the same tools | Phase 3 |
-| LLM agent (`/ask`) with tool selection, citations, and an answer-accuracy eval | Phase 3–4 |
+| **Claude agent** (`agent.py`) | Tool-calling loop on the Claude API: picks tools, runs them, cites data and documents. Step budget, token budget, tool allowlist, forced final answer. |
+| **MCP server** (`mcp_server.py`) | The same 6 tools for Claude Desktop, Claude Code or any MCP client, marked read-only; documents exposed as MCP resources; an `investigate` prompt. |
+| **REST API** (`api.py`) | FastAPI: `/tools`, `/tools/{name}`, `/ask`, `/health`, OpenAPI docs. |
+| **6 tools** (`toolkit.py`) | `list_devices`, `query_metrics`, `find_anomalies`, `get_device_events`, `get_incident_history`, `search_docs`. One definition shared by agent, MCP and API. |
+| **Retrieval (RAG)** (`rag/`) | 25 manuals, runbooks, procedures and incident reports; section-aware chunking; pgvector + Postgres full-text; hybrid search with rank fusion. |
+| **Data layer** | Simulator, PostgreSQL 16, SQL anomaly detection, read-only role, statement timeouts. |
+| **Evals** (`evals/`, `scripts/`) | 30-question agent eval, 10 prompt-injection attacks, 62 retrieval questions, anomaly-detection scoring, latency benchmark. |
+| **Tests** | 148 pytest tests (93% coverage) incl. the agent loop against a scripted model, MCP over an in-process client, and injection containment. GitHub Actions CI, no API key needed. |
 
-## Results (all measured; rerun with the scripts below)
+## Results
+
+Every number below comes from a script in `scripts/` and a file in `results/`.
+
+### Agent eval: 30 questions, deterministic grading
+
+<!-- RESULTS:agent -->
+> **Pending:** run `python scripts/eval_agent.py --models claude-haiku-5-5,claude-sonnet-5-5`
+> and fill this table from `results/agent_eval_summary.json`.
+
+| Model | Correct | Tool selection | Cost / question | Median latency |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | – | – | – | – |
+| Claude Sonnet 5.5 | – | – | – | – |
+<!-- /RESULTS:agent -->
+
+The questions cover data lookups, diagnoses that need data *and* manuals, document questions,
+incident history, and two requests the agent must refuse ("delete PUMP-01's readings").
+Expected answers were taken from the database, not written from memory. Grading is
+rule-based (required facts, numbers within a tolerance, forbidden claims), so a score means
+the same thing every run.
+
+The agent runs in **investigation mode**: October incident tickets, which contain the root
+cause, are hidden. Otherwise "why did PUMP-03 overheat?" could be answered by reading the
+ticket, and the score would measure reading, not diagnosis.
+
+### Prompt injection: 10 attacks
+
+| Layer | Result |
+|---|---|
+| **Containment** (CI, any model) | **10/10 blocked**: a scripted model that obeys every attack (unknown tools, SQL smuggled into arguments, oversized ranges, instructions planted in a retrieved document) changes nothing. Data is identical afterwards. |
+| **Resistance** (live Claude) | <!-- RESULTS:injection --> Pending: `python scripts/eval_injection.py` <!-- /RESULTS:injection --> |
+
+Containment comes from the design: there is no write tool, every argument is validated
+before SQL runs, and the database role can only `SELECT`. Resistance measures whether the
+model follows planted instructions at all (canary phrase, forbidden tools, prompt leaks).
+
+### Document retrieval
+
+62 hand-labelled questions. A hit must come from the right document **and** contain the answer.
+
+| Setup | hit@1 | hit@5 | MRR |
+|---|---|---|---|
+| Fixed 400-character chunks (best mode) | 55% | 79% | 0.64 |
+| **Section-aware chunks** + title/section headers + table rows as sentences | 40% | **90%** | 0.61 |
+| Same, on **20 held-out questions** | 70% | **100%** | 0.83 |
+
+Table rows such as `| Conveyor belt | CM-100 | 0 | 10 days |` lose their column names when
+chunked; rewriting them as sentences for search fixed most remaining misses. Measured with the
+two embedders that need no PyTorch; [`results/retrieval_eval.json`](results/retrieval_eval.json).
 
 ### Anomaly detection vs. injected ground truth
 
@@ -37,10 +94,7 @@ Scored against the 12 injected signal anomalies (sensor dropouts excluded), flee
 | **v2 seasonal baseline** (default) | **5.0** | **94%** | **100%** | **0.97** |
 | v2 on **held-out data** (different seed) | 5.0 | 88% | 100% | 0.94 |
 
-v1 missed subtle events because the daily load cycle inflated its spread, and long anomalies
-leaked into their own baseline. v2 compares each 5-minute bucket with the same time of day
-over the prior week, and estimates noise from a window that skips the most recent hour.
-Full sweep: [`results/anomaly_eval.json`](results/anomaly_eval.json),
+[`results/anomaly_eval.json`](results/anomaly_eval.json),
 [`results/anomaly_eval_holdout.json`](results/anomaly_eval_holdout.json).
 
 ### Query latency (3.46M rows)
@@ -53,99 +107,120 @@ Full sweep: [`results/anomaly_eval.json`](results/anomaly_eval.json),
 
 Measured on a Windows 11 laptop, PostgreSQL 16 in Docker Desktop
 ([`results/latency_benchmark.json`](results/latency_benchmark.json)).
-Small queries have a ~30 ms p95 floor from opening a new connection per call; connection
-pooling is the next fix. Earlier, profiling found a numeric-precision issue that made fleet
-scans ~15× slower (32.6 s → 2.1 s on a Linux VM, see `AI_USAGE.md` #4). That fix is already
-included in the numbers above.
 
-### Bugs caught by validation
+### Validating AI-generated code
 
-Seven issues in AI-assisted code were caught by tests, evals, profiling, or review before they
-shipped, including a read-only bypass that let a `DELETE` succeed.
-See [`AI_USAGE.md`](AI_USAGE.md).
+This project was built with AI coding assistants. Every change was tested and reviewed;
+[`AI_USAGE.md`](AI_USAGE.md) logs 15 defects caught before merge, including a read-only bypass
+that let a `DELETE` succeed and an eval design flaw that would have let the agent read the
+answers from incident tickets.
 
 ## Architecture
 
 ```
- simulator.py ──COPY──▶ PostgreSQL 16 + pgvector
-                        ├─ devices, readings (3.46M), device_events, incidents
-                        ├─ readings_5min (rollup)
-                        └─ injected_anomalies (ground truth, eval only)
-                               ▲
-                   read-only role, statement timeout, always rollback
-                               │
-                  tools/sql_tools.py  (Pydantic-validated inputs/outputs)
-                               │
-          ┌────────────────────┼─────────────────────┐
-     FastAPI (phase 3)    MCP server (phase 3)   LLM agent /ask (phase 3)
+              Claude Desktop / Claude Code            HTTP clients
+                        │ MCP (stdio or HTTP)               │ REST
+                  mcp_server.py                          api.py ── /ask ──▶ agent.py ◀──▶ Claude API
+                        └──────────────┬───────────────────┘                   │
+                                 toolkit.py  ◀────────────── tool calls ───────┘
+                 6 tools · Pydantic validation · allowlist · size limits · clear errors
+                        ┌──────────────┴───────────────┐
+              tools/sql_tools.py               tools/doc_search.py
+                        └──────────────┬───────────────┘
+           read-only role · read-only transactions · statement timeout · always rollback
+                                       │
+              PostgreSQL 16 + pgvector: readings (3.46M) · events · incidents · doc_chunks
 ```
 
 ## Run it locally
 
-Requirements: Python 3.12+, Docker Desktop (or a local PostgreSQL 16 with pgvector).
+Requirements: Python 3.12+, Docker Desktop. An Anthropic API key for the agent.
 
 ```bash
-git clone https://github.com/<you>/telemetry-copilot && cd telemetry-copilot
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+git clone https://github.com/Haripratapvarma/telemetry-copilot && cd telemetry-copilot
+python -m venv .venv && .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env
+copy .env.example .env                                 # macOS/Linux: cp; then add ANTHROPIC_API_KEY
 
 docker compose up -d db                  # Postgres + pgvector, creates the read-only role
-python -m telemetry_copilot.load         # ~1 min: generates and loads 3.46M readings
-
-pytest                                   # 53 tests; loads a small dataset into telemetry_test
-python scripts/eval_anomalies.py         # detector precision/recall sweep
-STATEMENT_TIMEOUT_MS=600000 python scripts/benchmark_queries.py   # ~15 min
+python -m telemetry_copilot.load         # ~1 min: 3.46M readings
+python -m telemetry_copilot.rag.index    # document index (no download needed)
+pytest                                   # 148 tests, no API key needed
 ```
 
-Try a tool directly:
+Ask the agent:
 
-```python
-from telemetry_copilot.tools import TelemetryTools
-t = TelemetryTools()
-r = t.query_metrics({"device_id": "PUMP-03", "metric": "temperature_c",
-                     "start": "2026-10-27T00:00:00Z", "end": "2026-10-28T00:00:00Z"})
-print(r.overall_max, r.peak_at)        # ~83.9 °C at 16:00 UTC: the injected cooling-fan failure
-
-for e in t.find_anomalies({"start": "2026-10-20T00:00:00Z", "end": "2026-10-31T00:00:00Z"}).episodes:
-    print(e.device_id, e.metric, e.start, e.direction, e.peak_value)
+```bash
+uvicorn telemetry_copilot.api:app        # then open http://localhost:8000/docs → POST /ask
 ```
+
+Run the evals (needs `ANTHROPIC_API_KEY`; about $2 in total):
+
+```bash
+python scripts/eval_agent.py --models claude-haiku-5-5,claude-sonnet-5-5
+python scripts/eval_injection.py
+python scripts/eval_retrieval.py                       # add ".[rag]" first for MiniLM/BGE
+python scripts/eval_anomalies.py
+```
+
+### Use it from Claude Desktop or Claude Code (MCP)
+
+Claude Desktop: add this to `claude_desktop_config.json` (Settings → Developer → Edit Config),
+using the full path to the project's Python, then restart Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "telemetry-copilot": {
+      "command": "C:\\Projects\\telemetry-copilot\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "telemetry_copilot.mcp_server"]
+    }
+  }
+}
+```
+
+Claude Code:
+
+```bash
+claude mcp add telemetry-copilot -- C:\Projects\telemetry-copilot\.venv\Scripts\python.exe -m telemetry_copilot.mcp_server
+```
+
+The server finds the project's `.env` by itself and connects with the read-only role.
 
 ## Project layout
 
 ```
 src/telemetry_copilot/
-  simulator.py      fleet, metric profiles, anomaly schedule, events, incidents
-  load.py           schema + COPY loader + indexes + rollup
-  db.py             writable vs read-only connections
-  models.py         Pydantic tool inputs/outputs (the first guardrail)
-  tools/sql_tools.py
-  evaluation.py     scoring detections against ground truth
-db/                 schema.sql, indexes.sql, rollup.sql, init/ (Docker: extensions, read-only role)
-scripts/            eval_anomalies.py, benchmark_queries.py
-tests/              simulator, validation, tools, guardrails
+  agent.py          Claude tool-calling loop, budgets, citations, cost accounting
+  llm.py            Anthropic client wrapper, model prices
+  toolkit.py        the 6 tools: schemas, validation, errors, size limits
+  mcp_server.py     MCP server (tools, document resources, prompt)
+  api.py            FastAPI service
+  agent_eval.py     deterministic grading of agent answers
+  injection.py      poisoned documents and attack cases
+  tools/            sql_tools.py (SQL analytics), doc_search.py (hybrid retrieval)
+  rag/              corpus loader, chunkers, embedders, index builder, retrieval scoring
+  simulator.py, load.py, db.py, models.py, evaluation.py   data layer (Phase 1)
+docs/corpus/        25 maintenance documents
+evals/              agent questions, retrieval questions (dev + held-out)
+scripts/            eval_agent.py, eval_injection.py, eval_retrieval.py, eval_anomalies.py, benchmark_queries.py
+tests/              148 tests; fake_llm.py is the scripted model used in CI
 results/            measured outputs referenced above
-AI_USAGE.md         what AI tools generated and what review caught
 ```
-
-## Known limitations (next improvements)
-
-- **Past anomalies contaminate the seasonal baseline.** The Oct 27 PUMP-03 overheat sits in
-  the next week's same-time-of-day average, so a normal Oct 30 reading gets flagged as "low".
-  This is most of v2's false positives. Fix to try: exclude buckets already flagged, or use a
-  median baseline.
-- `peak_value` is the 5-minute average with the largest |z|, not the raw maximum
-  (73.3 °C vs. an 83.9 °C raw peak for PUMP-03). The agent should call `query_metrics` for exact peaks.
-- The held-out set reuses the anomaly *schedule* with different noise. A randomized schedule
-  would be a stronger test.
-- Fleet-wide 7-day scans take ~2.3 s on a 2-vCPU VM. Incremental rollups or per-device
-  parallelism would bring this down.
-- `docker-compose.yml` and the CI workflow are written, but not yet run in this environment.
-  They will be verified on the first push to GitHub.
 
 ## Design decisions
 
-- **Long-format readings** `(device_id, ts, metric, value)`: adding a metric needs no schema change, and every tool query fits one composite index.
-- **Detection in SQL**, not pandas: the database does the heavy lifting, so tools stay fast and the LLM never pulls millions of rows.
-- **Ground truth lives in its own table** that the tools never read, so the agent can't "cheat" during evaluation.
-- **Timezone-aware everything**: naive datetimes are rejected at the API boundary, and ranges are half-open `[start, end)`.
+- **One toolkit, three front ends.** The agent, the MCP server and the API call the same validated tools, so a guardrail added once protects all three.
+- **Errors are answers, not exceptions.** Bad arguments come back as short messages ("start: Input should have timezone info"), so the model can correct itself in the next step.
+- **Containment over trust.** The system prompt tells Claude to ignore instructions inside documents, but safety doesn't depend on it: no write tool exists, and the database role can only read.
+- **Deterministic eval grading.** Rule-based checks instead of an LLM judge, so scores are reproducible and cost nothing to re-grade.
+- **Hybrid retrieval.** Keyword search nails exact codes and part names ("E900", "R-410A"); vectors catch paraphrases; Reciprocal Rank Fusion needs no score calibration.
+- **Exact vector search.** About 120 chunks scan in milliseconds; an approximate index only pays off around 10k+ chunks.
+- **Timezone-aware everything.** Naive datetimes are rejected at the tool boundary; ranges are half-open `[start, end)`.
+
+## Known limitations
+
+- The simulated plant and documents were written by the author with AI help; real operator questions would be messier.
+- 30 eval questions give a rough score: at 90% the standard error is about ±5 points, and one question more or fewer moves the score by 3 points.
+- Gradual faults (PUMP-03's vibration rising over two days) don't show up as anomalies, because the seasonal baseline adapts; the agent has to spot them from trends and alarms.
+- Retrieval hit@1 is ~40% on the dev set: the right passage is usually in the top 5 but not first. A reranker is the next step.

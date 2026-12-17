@@ -12,7 +12,7 @@ import time
 
 from ..db import Database, run_sql_file
 from .chunking import chunk_corpus
-from .corpus import load_corpus
+from .corpus import Document, load_corpus
 from .embeddings import EMBEDDERS, get_embedder, to_pgvector
 
 DEFAULT_INDEX = "docs"
@@ -21,9 +21,10 @@ DEFAULT_EMBEDDER = "hashing"  # works everywhere; switch after measuring on your
 
 def build_index(db: Database, index_name: str = DEFAULT_INDEX,
                 embedder: str = DEFAULT_EMBEDDER, chunker: str = "heading",
-                verbose: bool = True) -> int:
+                verbose: bool = True, extra_docs: list[Document] | None = None) -> int:
+    """Build (or rebuild) one named index. extra_docs is for tests and the injection eval."""
     t0 = time.perf_counter()
-    chunks = chunk_corpus(load_corpus(), chunker)
+    chunks = chunk_corpus(load_corpus() + list(extra_docs or []), chunker)
     vectors = get_embedder(embedder).embed_documents([c.embed_text for c in chunks])
     with db.writable() as conn:
         run_sql_file(conn, "rag_schema.sql")
